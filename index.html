@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taejae Classic × SFSU — Seat Reservation</title>
+<style>
+  :root {
+    --bg: #4a0e1b;
+    --bg-deep: #340912;
+    --panel: #5a1424;
+    --line: #7d2c3e;
+    --text: #fbf1de;
+    --muted: #dcb8ae;
+    --gold: #f2c14e;
+    --gold-soft: rgba(242,193,78,.18);
+    --taken: #2b0710;
+    --mine: #fbf1de;
+    --err: #ffb09c;
+    --seat: clamp(20px, calc((100vw - 96px) / 12.6), 36px);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--text); min-height: 100vh;
+    background: radial-gradient(ellipse at top, #6a1527 0%, var(--bg) 45%, var(--bg-deep) 100%) fixed;
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 28px 16px 48px; }
+
+  header { text-align: center; margin-bottom: 28px; }
+  .eyebrow { letter-spacing: .3em; font-size: 11px; color: var(--gold); text-transform: uppercase; }
+  h1 {
+    font-family: "Didot", "Bodoni 72", "Times New Roman", serif; font-weight: 400;
+    font-size: clamp(26px, 6vw, 38px); margin: 8px 0 4px; letter-spacing: .02em;
+  }
+  h1 .x { color: var(--gold); margin: 0 .25em; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0; }
+
+  /* Stage */
+  .stage-wrap { margin: 0 auto 26px; width: calc(var(--seat) * 12 + 4px * 11); max-width: 100%; }
+  .stage {
+    height: 34px; border: 1px solid var(--gold); border-bottom: none;
+    border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+    background: linear-gradient(to bottom, var(--gold-soft), transparent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; letter-spacing: .4em; color: var(--gold);
+  }
+  .stage-arrow { text-align: center; color: var(--muted); font-size: 11px; margin-top: 6px; }
+
+  /* Seats */
+  .hall { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .row-label { width: 30px; font-size: 11px; color: var(--muted); text-align: center; flex: none; }
+  .seats { display: flex; gap: 4px; }
+  .seat {
+    width: var(--seat); height: var(--seat); padding: 0;
+    border: 1px solid rgba(251,241,222,.45); border-radius: 6px 6px 3px 3px;
+    background: transparent; color: var(--muted);
+    font-size: calc(var(--seat) * .36); font-variant-numeric: tabular-nums;
+    cursor: pointer; transition: background .12s, border-color .12s, transform .08s;
+  }
+  .seat:hover:not(:disabled) { border-color: var(--gold); color: var(--text); }
+  .seat:active:not(:disabled) { transform: scale(.94); }
+  .seat:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .seat.selected { background: var(--gold); border-color: var(--gold); color: #3a0b16; font-weight: 700; }
+  .seat.taken { background: var(--taken); border-color: var(--taken); color: transparent; cursor: not-allowed; }
+  .seat.mine { background: var(--mine); border-color: var(--mine); color: #4a0e1b; font-weight: 700; cursor: default; box-shadow: inset 0 0 0 2px var(--gold); }
+
+  .legend { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; margin: 22px 0 8px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 14px; height: 14px; border-radius: 4px 4px 2px 2px; display: inline-block; border: 1px solid rgba(251,241,222,.45); }
+  .legend .l-sel { background: var(--gold); border-color: var(--gold); }
+  .legend .l-taken { background: var(--taken); border-color: var(--taken); }
+  .legend .l-mine { background: var(--mine); border-color: var(--mine); box-shadow: inset 0 0 0 2px var(--gold); }
+
+  /* Bottom panels */
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-top: 22px; }
+  .panel h2 { font-size: 14px; font-weight: 600; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: baseline; }
+  .panel h2 small { font-weight: 400; color: var(--muted); font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; margin-bottom: 14px; }
+  .chip { border: 1px solid var(--gold); color: var(--gold); border-radius: 999px; padding: 5px 10px; font-size: 13px; }
+  .empty { color: var(--muted); font-size: 13px; align-self: center; }
+  .form { display: flex; gap: 8px; }
+  input[type=text] {
+    flex: 1; min-width: 0; background: var(--bg-deep); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 16px;
+  }
+  input[type=text]:focus { outline: none; border-color: var(--gold); }
+  button.primary {
+    flex: none; background: var(--gold); color: #3a0b16; border: none; border-radius: 10px;
+    padding: 0 20px; font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  button.primary:disabled { opacity: .35; cursor: not-allowed; }
+
+  .mine-list { list-style: none; padding: 0; margin: 0; }
+  .mine-list li { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .mine-list li:first-child { border-top: none; }
+  .mine-list .who { color: var(--muted); font-size: 12px; margin-left: 8px; }
+  button.cancel { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+  button.cancel:hover { border-color: var(--err); color: var(--err); }
+
+  .msg { min-height: 20px; margin-top: 10px; font-size: 13px; }
+  .msg.err { color: var(--err); }
+  .msg.ok { color: var(--gold); }
+  .note { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 18px; text-align: center; }
+  .loading .seat { opacity: .4; pointer-events: none; }
+
+  /* Admin view */
+  .admin-badge { display: inline-block; margin-top: 12px; padding: 4px 12px; border-radius: 999px; background: var(--gold); color: #3a0b16; font-size: 11px; font-weight: 700; letter-spacing: .15em; }
+  .is-admin .seat.taken { cursor: pointer; color: var(--muted); }
+  .is-admin .seat.taken:hover { border-color: var(--err); }
+  .admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .admin-table th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  .admin-table td { padding: 8px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .admin-table td:last-child { text-align: right; }
+  .admin-table .time { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">Concert Seat Reservation</div>
+    <h1>Taejae Classic<span class="x">×</span>SFSU</h1>
+    <p class="sub">Choose your seats and enter your name · Up to 4 seats per person</p>
+    <div class="admin-badge" id="adminBadge" hidden>ADMIN VIEW</div>
+  </header>
+
+  <div class="stage-wrap">
+    <div class="stage">STAGE</div>
+    <div class="stage-arrow">▲ Stage this way</div>
+  </div>
+
+  <div class="hall loading" id="hall" aria-label="Seating chart"></div>
+
+  <div class="legend">
+    <span><i></i>Available</span>
+    <span><i class="l-sel"></i>Selected</span>
+    <span><i class="l-mine"></i>Your seat</span>
+    <span><i class="l-taken"></i>Reserved</span>
+  </div>
+
+  <section class="panel">
+    <h2>Selected seats <small id="quota"></small></h2>
+    <div class="chips" id="chips"></div>
+    <form class="form" id="form" autocomplete="off">
+      <input type="text" id="name" placeholder="Your name" maxlength="30" aria-label="Your name">
+      <button class="primary" id="submit" type="submit" disabled>Reserve</button>
+    </form>
+    <div class="msg" id="msg" role="status"></div>
+  </section>
+
+  <section class="panel" id="minePanel" hidden>
+    <h2>My reservations <small>Reserved on this device</small></h2>
+    <ul class="mine-list" id="mineList"></ul>
+  </section>
+
+  <section class="panel" id="adminPanel" hidden>
+    <h2>All reservations <small id="adminCount"></small></h2>
+    <table class="admin-table">
+      <thead><tr><th>Seat</th><th>Name</th><th>Reserved at</th><th></th></tr></thead>
+      <tbody id="adminList"></tbody>
+    </table>
+    <p class="empty" id="adminEmpty">No reservations yet.</p>
+  </section>
+
+  <p class="note">Your reservation is linked to this device and browser. It won't appear on other devices.<br>
+  If you need help changing it, please contact the organizers.</p>
+</main>
+
+<script>
+(function () {
+  const ROWS = 10, COLS = 12;
+  let MAX = 4;
+  const TOKEN_KEY = 'tc-sfsu-token';
+
+  // ---- Reservation key: random value identifying this browser ----
+  let token = null;
+  try { token = localStorage.getItem(TOKEN_KEY); } catch (e) {}
+  if (!token) {
+    token = (crypto.randomUUID ? crypto.randomUUID() :
+      Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''));
+    try { localStorage.setItem(TOKEN_KEY, token); } catch (e) {}
+  }
+
+  // ---- Server calls (falls back to an in-browser mock for local preview) ----
+  const live = typeof google !== 'undefined' && google.script && google.script.run;
+  // When hosted outside Google (GitHub Pages), talk to the Apps Script JSON API.
+  const API_URL = 'https://script.google.com/macros/s/AKfycbzuqfSKzfHGNe5wCBcEEXAFbK-PzmfWDZyDHIXK7G08dJZ3BEDPczkiBdO5yQoDGxMvjw/exec';
+  const remote = !live && /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname);
+  async function api(fn, args) {
+    const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error);
+    return out.data;
+  }
+  function call(fn, ...args) {
+    if (remote) return api(fn, args);
+    if (!live) return mock[fn](...args);
+    return new Promise((resolve, reject) => {
+      google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args);
+    });
+  }
+
+  const mock = (() => {
+    const K = 'tc-sfsu-mockdb';
+    const load = () => JSON.parse(localStorage.getItem(K) || '[]');
+    const save = d => localStorage.setItem(K, JSON.stringify(d));
+    const state = (d, t) => ({ taken: d.map(r => r.seat), mine: d.filter(r => r.t === t).map(r => ({ seat: r.seat, name: r.name })), max: 4 });
+    const wait = v => new Promise(r => setTimeout(() => r(v), 250));
+    const fail = m => new Promise((_, j) => setTimeout(() => j(new Error(m)), 250));
+    return {
+      getState: (t, k) => { const st = state(load(), t); if (k) st.all = load().map(r => ({ seat: r.seat, name: r.name, at: r.at || new Date().toISOString() })); return wait(st); },
+      adminCancel: (t, k, seat) => { const d = load().filter(r => r.seat !== seat); save(d); const st = state(d, t); st.all = d.map(r => ({ seat: r.seat, name: r.name, at: r.at })); return wait(st); },
+      book: (t, name, seats) => {
+        const d = load(); name = String(name).trim();
+        if (!name) return fail('Please enter your name.');
+        if (d.filter(r => r.t === t).length + seats.length > 4) return fail('You can reserve up to 4 seats per person.');
+        if (seats.some(s => d.some(r => r.seat === s))) return fail('Sorry, some of these seats were just reserved by someone else.');
+        seats.forEach(seat => d.push({ seat, name, t, at: new Date().toISOString() })); save(d); return wait(state(d, t));
+      },
+      cancel: (t, seats) => {
+        const d = load().filter(r => !(r.t === t && seats.includes(r.seat))); save(d); return wait(state(d, t));
+      },
+    };
+  })();
+
+  // ---- State ----
+  let taken = new Set();
+  let mine = [];          // [{seat, name}]
+  let selected = [];      // ['3-7', ...] in selection order
+  let busy = false;
+  let adminKey = null;    // set when the page is opened with ?admin=<key>
+  let all = null;         // admin only: [{seat, name, at}]
+
+  const $ = id => document.getElementById(id);
+  const hall = $('hall'), chips = $('chips'), quota = $('quota'), msg = $('msg');
+  const nameInput = $('name'), submit = $('submit');
+  const label = s => { const [r, c] = s.split('-'); return 'Row ' + r + ', Seat ' + c; };
+  const mineSet = () => new Set(mine.map(m => m.seat));
+  const remaining = () => MAX - mine.length;
+
+  // ---- Build the seating chart (once) ----
+  const seatEls = {};
+  for (let r = 1; r <= ROWS; r++) {
+    const row = document.createElement('div'); row.className = 'row';
+    const l1 = document.createElement('div'); l1.className = 'row-label'; l1.textContent = 'R' + r;
+    const l2 = l1.cloneNode(true);
+    const seats = document.createElement('div'); seats.className = 'seats';
+    for (let c = 1; c <= COLS; c++) {
+      const id = r + '-' + c;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'seat'; b.textContent = c; b.dataset.id = id;
+      b.addEventListener('click', () => toggle(id));
+      seats.appendChild(b); seatEls[id] = b;
+    }
+    row.append(l1, seats, l2); hall.appendChild(row);
+  }
+
+  function toggle(id) {
+    if (busy) return;
+    if (taken.has(id)) { if (all && !mineSet().has(id)) doAdminCancel(id); return; }
+    const i = selected.indexOf(id);
+    if (i >= 0) selected.splice(i, 1);
+    else {
+      if (selected.length >= remaining()) {
+        setMsg(remaining() <= 0 ? 'You have already reserved the maximum of ' + MAX + ' seats.' : 'You can select up to ' + remaining() + ' more seat' + (remaining() === 1 ? '' : 's') + '.', 'err');
+        return;
+      }
+      selected.push(id);
+    }
+    setMsg('');
+    render();
+  }
+
+  function render() {
+    const ms = mineSet();
+    const names = {};
+    (all || []).forEach(r => { names[r.seat] = r; });
+    for (const id in seatEls) {
+      const b = seatEls[id];
+      const isMine = ms.has(id), isTaken = taken.has(id) && !isMine, isSel = selected.includes(id);
+      b.className = 'seat' + (isMine ? ' mine' : isTaken ? ' taken' : isSel ? ' selected' : '');
+      const who = names[id];
+      b.disabled = isMine || (isTaken && !all);
+      b.title = all && who ? label(id) + ' — ' + who.name : '';
+      b.setAttribute('aria-label', label(id) + (isMine ? ' (your seat)' : isTaken ? ' (reserved' + (all && who ? ' by ' + who.name : '') + ')' : isSel ? ' (selected)' : ''));
+      b.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+    }
+    chips.replaceChildren();
+    if (!selected.length) {
+      const e = document.createElement('span'); e.className = 'empty'; e.textContent = 'Tap a seat on the chart to select it.';
+      chips.appendChild(e);
+    } else {
+      [...selected].sort(cmp).forEach(s => {
+        const c = document.createElement('span'); c.className = 'chip'; c.textContent = label(s); chips.appendChild(c);
+      });
+    }
+    quota.textContent = selected.length + ' selected · ' + Math.max(0, remaining() - selected.length) + ' more allowed (max ' + MAX + ')';
+    submit.disabled = busy || !selected.length || !nameInput.value.trim();
+
+    const list = $('mineList'); list.replaceChildren();
+    $('minePanel').hidden = !mine.length;
+    [...mine].sort((a, b) => cmp(a.seat, b.seat)).forEach(m => {
+      const li = document.createElement('li');
+      const left = document.createElement('span'); left.textContent = label(m.seat);
+      const who = document.createElement('span'); who.className = 'who'; who.textContent = m.name; left.appendChild(who);
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'cancel'; btn.textContent = 'Cancel';
+      btn.disabled = busy;
+      btn.addEventListener('click', () => doCancel(m.seat));
+      li.append(left, btn); list.appendChild(li);
+    });
+
+    // Admin: every reservation with names
+    $('adminPanel').hidden = !all;
+    if (all) {
+      const tb = $('adminList'); tb.replaceChildren();
+      [...all].sort((a, b) => cmp(a.seat, b.seat)).forEach(r => {
+        const tr = document.createElement('tr');
+        const td1 = document.createElement('td'); td1.textContent = label(r.seat);
+        const td2 = document.createElement('td'); td2.textContent = r.name;
+        const td3 = document.createElement('td'); td3.className = 'time'; td3.textContent = fmtTime(r.at);
+        const td4 = document.createElement('td');
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'cancel'; btn.textContent = 'Cancel';
+        btn.disabled = busy; btn.addEventListener('click', () => doAdminCancel(r.seat));
+        td4.appendChild(btn);
+        tr.append(td1, td2, td3, td4); tb.appendChild(tr);
+      });
+      $('adminCount').textContent = all.length + ' / ' + (ROWS * COLS) + ' seats reserved';
+      $('adminEmpty').hidden = all.length > 0;
+    }
+  }
+
+  function fmtTime(iso) {
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+
+  function cmp(a, b) { const [r1, c1] = a.split('-').map(Number), [r2, c2] = b.split('-').map(Number); return r1 - r2 || c1 - c2; }
+  function setMsg(t, kind) { msg.textContent = t; msg.className = 'msg' + (kind ? ' ' + kind : ''); }
+  function errText(e) { return (e && e.message ? e.message : String(e)).replace(/^Error:\s*/, ''); }
+
+  function apply(s) {
+    taken = new Set(s.taken); mine = s.mine; MAX = s.max || MAX;
+    all = s.all || null;
+    const ms = mineSet();
+    selected = selected.filter(id => !taken.has(id) && !ms.has(id)).slice(0, Math.max(0, remaining()));
+    hall.classList.remove('loading');
+    render();
+  }
+
+  async function refresh() {
+    if (busy) return;
+    try { apply(await call('getState', token, adminKey)); }
+    catch (e) {
+      const m = errText(e);
+      if (/admin link/i.test(m)) { adminKey = null; setMsg(m, 'err'); return refresh(); }
+      setMsg('Could not load seat information. Please try again in a moment.', 'err');
+    }
+  }
+
+  $('form').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    if (submit.disabled) return;
+    busy = true; render(); setMsg('Reserving…');
+    try {
+      const n = selected.length;
+      const s = await call('book', token, nameInput.value.trim(), selected);
+      selected = []; busy = false; apply(s);
+      setMsg('Reserved ' + n + ' seat' + (n === 1 ? '' : 's') + '. See you at the concert!', 'ok');
+    } catch (e) {
+      busy = false; setMsg(errText(e), 'err'); await refresh();
+    }
+  });
+
+  async function doCancel(seat) {
+    if (!confirm('Cancel your reservation for ' + label(seat) + '?')) return;
+    busy = true; render(); setMsg('Cancelling…');
+    try {
+      const s = await call('cancel', token, [seat]);
+      busy = false; apply(s); setMsg('Reservation for ' + label(seat) + ' cancelled.', 'ok');
+    } catch (e) {
+      busy = false; setMsg(errText(e), 'err'); await refresh();
+    }
+  }
+
+  async function doAdminCancel(seat) {
+    const r = (all || []).find(x => x.seat === seat);
+    if (!confirm('Admin: cancel ' + label(seat) + (r ? ' (' + r.name + ')' : '') + '?')) return;
+    busy = true; render(); setMsg('Cancelling…');
+    try {
+      const s = await call('adminCancel', token, adminKey, seat);
+      busy = false; apply(s); setMsg('Reservation for ' + label(seat) + ' cancelled.', 'ok');
+    } catch (e) {
+      busy = false; setMsg(errText(e), 'err'); await refresh();
+    }
+  }
+
+  nameInput.addEventListener('input', render);
+
+  // Poll for other people's reservations while the page is visible
+  setInterval(() => { if (!document.hidden) refresh(); }, 6000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+
+  // Read ?admin=<key> from the page URL, then load
+  function getAdminParam() {
+    return new Promise(resolve => {
+      if (live && google.script.url) {
+        google.script.url.getLocation(loc => resolve((loc.parameter && loc.parameter.admin) || null));
+      } else {
+        resolve(new URLSearchParams(location.search).get('admin'));
+      }
+    });
+  }
+
+  render();
+  getAdminParam().then(k => {
+    adminKey = k;
+    if (adminKey) { $('adminBadge').hidden = false; document.body.classList.add('is-admin'); }
+    refresh();
+  });
+})();
+</script>
+</body>
+</html>
